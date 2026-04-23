@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BFHL — Tree API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0d0f14;
+    --surface:  #13161e;
+    --panel:    #1a1e2a;
+    --border:   #252b3b;
+    --border2:  #2e3650;
+    --accent:   #4f7fff;
+    --accent2:  #7b5ea7;
+    --green:    #3ecf8e;
+    --amber:    #f5a623;
+    --red:      #ff5f5f;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --dim:      #3a4460;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 28px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: linear-gradient(180deg, rgba(79,127,255,0.06) 0%, transparent 100%);
+  }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .logo svg { width: 20px; height: 20px; }
+
+  header h1 {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+  header h1 span { color: var(--muted); font-weight: 300; }
+
+  .badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Main layout ── */
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 0;
+    max-height: calc(100vh - 89px);
+  }
+
+  /* ── Left panel ── */
+  .left {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    padding: 20px 24px 10px;
+  }
+
+  /* ── Input area ── */
+  .input-wrap {
+    padding: 0 24px 16px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 160px;
+    background: var(--panel);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 14px 16px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--dim); }
+
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+    font-family: var(--mono);
+  }
+  .hint b { color: var(--accent); font-weight: 400; }
+
+  /* ── Quick examples ── */
+  .examples {
+    padding: 0 24px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .example-tag {
+    background: var(--panel);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .example-tag:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Submit button ── */
+  .btn-wrap { padding: 0 24px 24px; }
+  button#run {
+    width: 100%;
+    padding: 13px;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  button#run:hover  { background: #6b91ff; transform: translateY(-1px); }
+  button#run:active { transform: translateY(0); }
+  button#run.loading { pointer-events: none; opacity: 0.7; }
+
+  /* ── Stats strip ── */
+  .stats {
+    margin: 0 24px 24px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-card .num {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-card .lbl {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Identity card ── */
+  .id-card {
+    margin: 0 24px 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .id-row {
+    display: flex;
+    align-items: center;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    font-size: 12px;
+  }
+  .id-row:last-child { border-bottom: none; }
+  .id-key   { color: var(--muted); font-family: var(--mono); min-width: 130px; font-size: 11px; }
+  .id-value { color: var(--text); font-family: var(--mono); font-size: 12px; word-break: break-all; }
+
+  /* ── Right panel ── */
+  .right {
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* ── Empty state ── */
+  .empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--dim);
+    text-align: center;
+    padding: 60px 20px;
+  }
+  .empty svg { width: 48px; height: 48px; opacity: 0.3; }
+  .empty p { font-size: 13px; font-family: var(--mono); }
+
+  /* ── Result card ── */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .card-header .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .card-count {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-green  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot-amber  { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .dot-red    { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+  .dot-purple { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .dot-blue   { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  .card-body { padding: 16px; }
+
+  /* ── Tree renderer ── */
+  .tree-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .tree-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .tree-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tree-root-label {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .tree-depth-badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .cycle-badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--amber);
+    border: 1px solid var(--amber);
+    padding: 1px 6px;
+    border-radius: 3px;
+    opacity: 0.8;
+  }
+  .tree-body { padding: 12px 14px; font-family: var(--mono); font-size: 12px; }
+  .tree-node { line-height: 1.8; }
+  .tree-node .connector { color: var(--dim); }
+  .tree-node .node-name {
+    display: inline-block;
+    background: rgba(79,127,255,0.1);
+    border: 1px solid rgba(79,127,255,0.25);
+    color: var(--accent);
+    padding: 0 6px;
+    border-radius: 3px;
+    font-size: 12px;
+  }
+  .cycle-msg {
+    color: var(--amber);
+    font-family: var(--mono);
+    font-size: 12px;
+    opacity: 0.7;
+  }
+
+  /* ── Tag lists (invalids / dupes) ── */
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+  .tag-red    { background: rgba(255,95,95,0.08);   border-color: rgba(255,95,95,0.3);   color: var(--red); }
+  .tag-amber  { background: rgba(245,166,35,0.08);  border-color: rgba(245,166,35,0.3);  color: var(--amber); }
+
+  /* ── Raw JSON toggle ── */
+  .json-toggle {
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+  }
+  details summary {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details summary::before { content: '▶'; font-size: 8px; transition: transform 0.2s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  details pre {
+    margin-top: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.7;
+    color: var(--muted);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* ── Error state ── */
+  .error-box {
+    background: rgba(255,95,95,0.06);
+    border: 1px solid rgba(255,95,95,0.3);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--red);
+  }
+
+  /* ── Scrollbars ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+
+  /* ── Loader animation ── */
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .loading-text { animation: pulse 1s ease-in-out infinite; }
+
+  @media (max-width: 768px) {
+    main { grid-template-columns: 1fr; max-height: none; }
+    .left { border-right: none; border-bottom: 1px solid var(--border); }
+    header { padding: 18px 20px; }
+    .right { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 20 20" fill="none">
+      <circle cx="10" cy="4" r="2.5" fill="white"/>
+      <circle cx="4"  cy="14" r="2.5" fill="white"/>
+      <circle cx="16" cy="14" r="2.5" fill="white"/>
+      <line x1="10" y1="6.5" x2="4"  y2="11.5" stroke="white" stroke-width="1.5"/>
+      <line x1="10" y1="6.5" x2="16" y2="11.5" stroke="white" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <h1>BFHL <span>/ Hierarchy API Tester</span></h1>
+  <span class="badge">POST /bfhl</span>
+</header>
+
+<main>
+  <!-- ── Left panel ── -->
+  <div class="left">
+    <p class="section-title">Input</p>
+
+    <div class="input-wrap">
+      <textarea id="input" placeholder="A->B&#10;A->C&#10;B->D&#10;X->Y&#10;Y->Z&#10;Z->X&#10;hello&#10;1->2"></textarea>
+      <p class="hint">One entry per line &nbsp;·&nbsp; Valid format: <b>A->B</b> (single uppercase letters)</p>
+    </div>
+
+    <p class="section-title">Quick examples</p>
+    <div class="examples">
+      <span class="example-tag" onclick="loadExample('simple')">Simple tree</span>
+      <span class="example-tag" onclick="loadExample('cycle')">With cycle</span>
+      <span class="example-tag" onclick="loadExample('full')">Full example</span>
+      <span class="example-tag" onclick="loadExample('multi')">Multi-tree</span>
+    </div>
+
+    <div class="btn-wrap">
+      <button id="run" onclick="runQuery()">▶  Run Query</button>
+    </div>
+
+    <!-- Stats — shown after first run -->
+    <div class="stats" id="stats" style="display:none">
+      <div class="stat-card"><div class="num" id="s-trees">—</div><div class="lbl">Trees</div></div>
+      <div class="stat-card"><div class="num" id="s-cycles">—</div><div class="lbl">Cycles</div></div>
+      <div class="stat-card"><div class="num" id="s-invalid">—</div><div class="lbl">Invalid</div></div>
+    </div>
+
+    <!-- Identity — shown after first run -->
+    <div id="id-card" style="display:none">
+      <p class="section-title">Identity</p>
+      <div class="id-card">
+        <div class="id-row"><span class="id-key">user_id</span><span class="id-value" id="id-uid">—</span></div>
+        <div class="id-row"><span class="id-key">email_id</span><span class="id-value" id="id-email">—</span></div>
+        <div class="id-row"><span class="id-key">roll_number</span><span class="id-value" id="id-roll">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right panel ── -->
+  <div class="right" id="right">
+    <div class="empty" id="empty">
+      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="24" cy="10" r="5" stroke="currentColor" stroke-width="2"/>
+        <circle cx="10" cy="38" r="5" stroke="currentColor" stroke-width="2"/>
+        <circle cx="38" cy="38" r="5" stroke="currentColor" stroke-width="2"/>
+        <line x1="24" y1="15" x2="10" y2="33" stroke="currentColor" stroke-width="2"/>
+        <line x1="24" y1="15" x2="38" y2="33" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <p>Enter node data on the left and click Run</p>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── CONFIG — update this URL after deploying to Heroku ──────────────────────
+const API_BASE = "https://fhdaf-backend.herokuapp.com";
+// ───────────────────────────────────────────────────────────────────────────
+
+const EXAMPLES = {
+  simple: "A->B\nA->C\nB->D\nC->E",
+  cycle:  "A->B\nB->C\nC->A\nX->Y",
+  multi:  "A->B\nA->C\nP->Q\nQ->R\nM->N",
+  full:   "A->B\nA->C\nB->D\nC->E\nE->F\nX->Y\nY->Z\nZ->X\nP->Q\nQ->R\nG->H\nG->H\nG->I\nhello\n1->2\nA->"
+};
+
+function loadExample(key) {
+  document.getElementById("input").value = EXAMPLES[key];
+}
+
+// ── Tree renderer ──────────────────────────────────────────────────────────
+function renderTree(obj, prefix = "", isLast = true) {
+  if (!obj || typeof obj !== "object") return "";
+  const keys = Object.keys(obj);
+  return keys.map((key, i) => {
+    const last      = i === keys.length - 1;
+    const connector = last ? "└─ " : "├─ ";
+    const childPfx  = prefix + (last ? "   " : "│  ");
+    const line = `<div class="tree-node">${prefix}<span class="connector">${connector}</span><span class="node-name">${key}</span></div>`;
+    return line + renderTree(obj[key], childPfx, last);
+  }).join("");
+}
+
+// ── Main query ─────────────────────────────────────────────────────────────
+async function runQuery() {
+  const raw  = document.getElementById("input").value.trim();
+  if (!raw) return;
+
+  const data   = raw.split("\n").map(l => l.trim()).filter(Boolean);
+  const btn    = document.getElementById("run");
+  const right  = document.getElementById("right");
+
+  btn.classList.add("loading");
+  btn.innerHTML = '<span class="loading-text">▶  Running…</span>';
+  right.innerHTML = "";
+  document.getElementById("stats").style.display = "none";
+  document.getElementById("id-card").style.display = "none";
+
+  let res;
+  try {
+    const resp = await fetch(`${API_BASE}/bfhl`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data })
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    res = await resp.json();
+  } catch (err) {
+    right.innerHTML = `<div class="error-box">⚠ ${err.message}<br><br>Make sure the API_BASE URL in the script is set correctly and CORS is enabled.</div>`;
+    btn.classList.remove("loading");
+    btn.innerHTML = "▶  Run Query";
+    return;
+  }
+
+  btn.classList.remove("loading");
+  btn.innerHTML = "▶  Run Query";
+
+  // ── Update left panel stats & identity ──────────────────────────────────
+  const trees  = (res.hierarchies || []).filter(h => !h.has_cycle);
+  const cycles = (res.hierarchies || []).filter(h =>  h.has_cycle);
+
+  document.getElementById("s-trees").textContent  = trees.length;
+  document.getElementById("s-cycles").textContent = cycles.length;
+  document.getElementById("s-invalid").textContent = (res.invalid_entries || []).length;
+  document.getElementById("stats").style.display  = "grid";
+
+  document.getElementById("id-uid").textContent   = res.user_id            || "—";
+  document.getElementById("id-email").textContent = res.email_id           || "—";
+  document.getElementById("id-roll").textContent  = res.college_roll_number || "—";
+  document.getElementById("id-card").style.display = "block";
+
+  const empty = document.getElementById("empty");
+  if (empty) empty.remove();
+
+  // ── Hierarchies ──────────────────────────────────────────────────────────
+  if ((res.hierarchies || []).length) {
+    const card = document.createElement("div");
+    card.className = "result-card";
+    card.innerHTML = `
+      <div class="card-header">
+        <span class="dot dot-green"></span>
+        <span class="card-title">Hierarchies</span>
+        <span class="card-count">${res.hierarchies.length}</span>
+      </div>
+      <div class="card-body">
+        <div class="tree-grid">
+          ${res.hierarchies.map(h => `
+            <div class="tree-item">
+              <div class="tree-item-header">
+                <span class="dot ${h.has_cycle ? 'dot-amber' : 'dot-blue'}"></span>
+                <span class="tree-root-label">Root: ${h.root}</span>
+                ${h.has_cycle
+                  ? `<span class="cycle-badge">⟳ cycle</span>`
+                  : `<span class="tree-depth-badge">depth ${h.depth}</span>`}
+              </div>
+              <div class="tree-body">
+                ${h.has_cycle
+                  ? `<span class="cycle-msg">Cycle detected — no tree structure</span>`
+                  : `<div class="tree-node"><span class="node-name">${h.root}</span></div>${renderTree(h.tree[h.root], "", true)}`
+                }
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>`;
+    right.appendChild(card);
+  }
+
+  // ── Invalid entries ──────────────────────────────────────────────────────
+  if ((res.invalid_entries || []).length) {
+    const card = document.createElement("div");
+    card.className = "result-card";
+    card.innerHTML = `
+      <div class="card-header">
+        <span class="dot dot-red"></span>
+        <span class="card-title">Invalid Entries</span>
+        <span class="card-count">${res.invalid_entries.length}</span>
+      </div>
+      <div class="tag-list">
+        ${res.invalid_entries.map(e => `<span class="tag tag-red">${e || '""'}</span>`).join("")}
+      </div>`;
+    right.appendChild(card);
+  }
+
+  // ── Duplicate edges ──────────────────────────────────────────────────────
+  if ((res.duplicate_edges || []).length) {
+    const card = document.createElement("div");
+    card.className = "result-card";
+    card.innerHTML = `
+      <div class="card-header">
+        <span class="dot dot-amber"></span>
+        <span class="card-title">Duplicate Edges</span>
+        <span class="card-count">${res.duplicate_edges.length}</span>
+      </div>
+      <div class="tag-list">
+        ${res.duplicate_edges.map(e => `<span class="tag tag-amber">${e}</span>`).join("")}
+      </div>`;
+    right.appendChild(card);
+  }
+
+  // ── Summary ──────────────────────────────────────────────────────────────
+  if (res.summary) {
+    const card = document.createElement("div");
+    card.className = "result-card";
+    card.innerHTML = `
+      <div class="card-header">
+        <span class="dot dot-purple"></span>
+        <span class="card-title">Summary</span>
+      </div>
+      <div class="card-body" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+        <div class="stat-card"><div class="num">${res.summary.total_trees}</div><div class="lbl">Total Trees</div></div>
+        <div class="stat-card"><div class="num" style="color:var(--amber)">${res.summary.total_cycles}</div><div class="lbl">Total Cycles</div></div>
+        <div class="stat-card"><div class="num" style="color:var(--green)">${res.summary.largest_tree_root || "—"}</div><div class="lbl">Largest Root</div></div>
+      </div>`;
+    right.appendChild(card);
+  }
+
+  // ── Raw JSON ─────────────────────────────────────────────────────────────
+  const jsonCard = document.createElement("div");
+  jsonCard.className = "result-card";
+  jsonCard.innerHTML = `
+    <div class="json-toggle">
+      <details>
+        <summary>Raw JSON response</summary>
+        <pre>${JSON.stringify(res, null, 2)}</pre>
+      </details>
+    </div>`;
+  right.appendChild(jsonCard);
+}
+
+// Allow Ctrl+Enter to submit
+document.getElementById("input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) runQuery();
+});
+</script>
+</body>
+</html>
